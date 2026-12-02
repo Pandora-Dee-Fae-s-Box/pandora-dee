@@ -1,7 +1,8 @@
 // Roomy layout: a phone keeps one column; with room the app grows, Leaves and Chat go side by side, every
 // divider drags, text size scales the page, and all of it survives a reload (and a lost localStorage).
 import { start } from './_harness.mjs';
-const { page, ok, done } = await start();
+// (this checks the Live2D model's layout, gaze and colours: the PNGtuber is her default avatar since 2.29)
+const { page, ok, done } = await start({ settings: { jadeAvatar: 'live2d' } });
 const E = (fn, arg) => page.evaluate(fn, arg);
 const box = s => E(s => { const b = document.querySelector(s)?.getBoundingClientRect(); return b ? { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, b: b.bottom } : null; }, s);
 const near = (a, b, tol = 3) => Math.abs(a - b) <= tol;
@@ -121,7 +122,7 @@ ok(await E(() => !S.cyberGrid && !document.body.classList.contains('cybergrid') 
 // ---------- the Appearance tab ----------
 await E(() => { setTab('chat'); document.querySelector('#btnTheme').click(); }); await page.waitForTimeout(300);
 const tabs = await E(() => ({ badge: document.querySelector('#btnTheme').textContent, on: document.querySelector('#setTabs [aria-selected=true]')?.dataset.tab, look: [...document.querySelectorAll('#settings section[data-tab=look]')].map(s => s.querySelector('.pane-h').textContent.trim()), cards: document.querySelectorAll('#jadeAppearancePicker [data-appearance-card]').length }));
-ok(tabs.badge === 'Jade' && tabs.on === 'look' && tabs.look.join('|') === "Pandora's colors|Atmosphere|Text & layout" && tabs.cards === 5, 'the gem badge (Jade, the theme in use) opens Config → Appearance (colors, atmosphere, text & layout): ' + JSON.stringify(tabs));
+ok(tabs.badge === 'Pandora' && tabs.on === 'look' && tabs.look.join('|') === "Pandora's colors|Atmosphere|Text & layout" && tabs.cards === 5, 'the badge by her mood (her name; the gem in use is in its tooltip) opens Config → Appearance (colors, atmosphere, text & layout): ' + JSON.stringify(tabs));
 await E(() => document.querySelector('#btnCloseSettings').click()); await page.waitForTimeout(200);
 
 // ---------- layer colours reach the screen ----------

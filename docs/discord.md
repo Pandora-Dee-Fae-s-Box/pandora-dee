@@ -1,6 +1,6 @@
 # Discord bridge and connector
 
-**Pandora Dee 2.10.11** · [Documentation index](README-docs.md)
+**Pandora Dee 2.30.1** · [Documentation index](README-docs.md)
 
 Connect Pandora to Discord to answer DMs and channel messages, react, share files, and take messages for you. Discord support requires Jade Vault **2.8.0 or later** and a bridge running on a separate computer.
 
@@ -40,6 +40,11 @@ Message Content Intent is optional in the implementation: if not authorized, the
 Discord's server/channel permission system is additional to Pandora's app-level roles. Being a Pandora admin does not grant the bot permissions Discord has denied.
 
 ## 2. Install the bridge
+
+With a home host, the host starts her Discord bridge itself, on Windows too, with Python found on PATH: install
+discord.py once (`python -m pip install -r pandora-discord/requirements.txt`; `py -3 -m pip …` on Windows), light
+Discord at the Harbor's campfire or on `/host/` → Bridges, and hang her bot token up in the write-only field. The
+setups below are for running the bridge on its own.
 
 Run these commands on the computer hosting the bridge, from a repository checkout containing `pandora-discord/`.
 

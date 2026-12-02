@@ -27,6 +27,10 @@ corresponding source on request for three years from each release.
 | Component | Version | License | Notes |
 | --- | --- | --- | --- |
 | TensorFlow.js (`@tensorflow/tfjs`, the `tf.min.js` bundle: core, layers, converter, CPU and WebGL backends) | 4.22.0 | Apache-2.0 | `app/vendor/tf.min.js`, unmodified apart from the removed source-map comment; Google's license header is kept. Loaded only into scripts that use `tf`. License: https://www.apache.org/licenses/LICENSE-2.0 |
+| LiteRT.js (`@litertjs/core`, `@litertjs/wasm-utils`) | 2.5.3 | Apache-2.0 | `android/proj/assets/litert/`: the bundled JavaScript (esbuild bundle of the two packages; one change to `@litertjs/core`: an `int8` entry added to its data-type table) and the WebAssembly runtime files. Loaded only when she uses the `litert` tool. License: https://www.apache.org/licenses/LICENSE-2.0 |
+| TensorFlow.js WebGPU backend (`@tensorflow/tfjs-backend-webgpu`) | 4.22.0 | Apache-2.0 | `app/vendor/tf-backend-webgpu.min.js`, unmodified; embedded next to `tf.min.js` for her scripts. |
+| ONNX Runtime Web (`onnxruntime-web`: `ort.webgpu.min.js`, `ort-wasm-simd-threaded.asyncify.mjs/.wasm`) | 1.31.1 | MIT (Microsoft) | `app/vendor/ort/`, unmodified; shipped as `assets/ort/` in the APK, from jsDelivr in a browser. |
+| xterm.js (`@xterm/xterm`, `@xterm/addon-fit`) | 5.5.0, 0.10.0 | MIT | `app/vendor/xterm/`, unmodified; inlined into the phone page so the terminal works offline. |
 
 ## Built here
 
@@ -51,11 +55,33 @@ addon-fit (MIT), Tailwind Play CDN 3.4 (MIT), ollama-js 0.6 (MIT), @pixi/unsafe-
 MicroPython 1.27 WebAssembly / PyScript build (MIT), pdf.js (Apache-2.0), Google Fonts
 Rajdhani, Chakra Petch, JetBrains Mono (SIL OFL 1.1).
 
+## Vault Loci app (`apps/vault-loci`)
+
+Silkscreen and JetBrains Mono (latin subsets, from `@fontsource` 5.3.0), SIL OFL 1.1, embedded so the app works offline.
+
 ## Jade Vector bridge
 
 | Component | License | Notes |
 | --- | --- | --- |
 | Vector, vector-agent, vector-core | MIT | https://github.com/VectorPrivacy/Vector — fetched and built by `jade-vector/setup.sh` or the Dockerfile, with a small patch (`jade-vector/patch_vector_agent.py`). |
+| vector-sdk-js (and its prebuilt addon packages `vector-sdk-js-<platform>`, which carry the Vector Rust SDK `vector_sdk`) | MIT | https://github.com/lucky-edgelord/vector-sdk-js — version 0.1.0, installed with npm by her home host at runtime (host/bridge_programs.cjs) for her Vector bridge (host/vector_bridge.cjs); not shipped in a release. |
+
+## Community bots (installed by her home host at runtime, not shipped)
+
+| Component | License | Notes |
+| --- | --- | --- |
+| Vectiq (aio-vector-bot) | MIT | https://github.com/lucky-edgelord/aio-vector-bot — commit 0361969, installed with pip into the host's own venv by host/community.cjs, with its `mcp`, `dashboard` and `webhooks` extras and their dependencies (FastMCP, FastAPI, uvicorn, PyYAML, Pillow and others, each under its own license). |
+| vector-discord-bridge (vdbridge) | MIT | https://github.com/lucky-edgelord/vector-discord-bridge — commit 88b3f7d, installed the same way, with discord.py (MIT) and aiohttp (Apache-2.0). |
+| vector-sdk-py | MIT | https://github.com/lucky-edgelord/vector-sdk-py — commit 3c628cc, built from source by pip (it compiles the Vector Rust SDK). |
+
+## Her windows (`clients/`)
+
+| Component | Version | License | Notes |
+| --- | --- | --- | --- |
+| .NET runtime (carried by the self-contained Linux and macOS builds) | 10 | MIT | https://github.com/dotnet/runtime |
+| Avalonia (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`) | 12.2.0 | MIT | The Linux and macOS window. |
+| Markdig | 0.37.0 | BSD-2-Clause | Reads her words as Markdown in the Linux and macOS window. |
+| Markdig.Wpf | 0.5.0.1 | MIT | Draws her words as Markdown in the Windows window. |
 
 ## Build tools (downloaded, not shipped)
 

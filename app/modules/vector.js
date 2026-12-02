@@ -38,6 +38,7 @@ function vecEnsureName(npub) {
 // ---- the bridge ----
 async function vcall(name, args = {}, opts = {}) {
   if (!VEC.client) throw new Error('Vector is not connected (Config → Vector messenger)');
+  guardBridgeArgs('vector', name, args); // provider error text never goes out (providers.js)
   const r = await VEC.client.request('tools/call', { name, arguments: args }, { timeoutMs: opts.timeoutMs || 90000 });
   const text = (r?.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
   if (r?.isError) throw new Error(text || `${name} failed`);
@@ -180,7 +181,7 @@ async function notifyOwnerTool(args) {
 }
 // ---- a Jade turn for a Vector chat ----
 async function vecWake(item) {
-  if (!S.model) return;
+  if (!S.model || !S.vecOn) return;
   await vecEnsureName(item.sender);
   const prevCur = cur, prevId = cur?.id, screen = document.body.dataset.screen || 'chat';
   const key = 'vecSess:' + item.chat_id; const sid = ls.get(key, null);
@@ -199,7 +200,7 @@ async function vecWake(item) {
       const where = item.is_group ? `channel ${VEC.chans[item.chat_id]?.label || item.chat_id} (chat id ${item.chat_id})` : 'a DM';
       const parts = [];
       for (const m of item.msgs) {
-        let p = `message ${m.id}${m.replied_to ? ` (a reply to ${m.replied_to}${m.replied_to_content ? `: "${String(m.replied_to_content).slice(0, 120)}"` : ''})` : ''}:\n${m.content || ''}`;
+        let p = `message ${m.id}${m.replied_to ? ` (a reply to ${m.replied_to}${m.replied_to_content ? `: "${vecQuote(m.replied_to_content)}"` : ''})` : ''}:\n${m.content || ''}${vecGoNote(m.content)}`;
         (m.attachments || []).forEach((a, i) => {
           const img = /^(png|jpe?g|gif|webp|bmp)$/i.test(a.extension || '');
           p += `\n[attachment ${i}: ${a.name || 'file'} (${a.extension || '?'}, ${fmtKB(a.size || 0)})${img && S.vecImages !== false ? ' (shown to you below if it could be fetched)' : ''}${/^xdc$/i.test(a.extension || '') ? ' (a Mini App: vector action=xdc_join message_id=' + m.id + ' to play)' : ''}]`;
@@ -229,11 +230,13 @@ async function vecWake(item) {
     const err = fresh.find(m => m._error);
     const last = [...fresh].reverse().find(m => m.role === 'assistant' && String(m.content || '').trim());
     let text = last ? String(last.content).replace(/<think>[\s\S]*?<\/think>/g, '').trim() : '';
+    if (text && looksLikeProviderError(text)) { bridgeTurnFailed('vector', text); text = ''; } // her reply read like a provider error: not posted
     if (item.kind === 'msg' && text && !/^NO_REPLY\b/i.test(text) && !VEC.sentTo.has(item.chat_id)) {
       text = text.replace(/\bNO_REPLY\b/g, '').trim();
       if (text) await vcall('send_message', { chat_id: item.chat_id, content: text.slice(0, 8000), replied_to: item.msgs.at(-1).id }).catch(e => toast(`Vector: could not send the reply (${esc(e.message)})`, 'err'));
-    } else if (item.kind === 'msg' && err && item.role === 'owner') {
-      await vcall('send_message', { chat_id: item.chat_id, content: `⚠ ${String(err._error).slice(0, 300)}`, replied_to: item.msgs.at(-1).id }).catch(() => {});
+    } else if (err) {
+      // the error itself never goes to the chat (it can name the person's account); a usage limit switches the bridges off
+      bridgeTurnFailed('vector', err._error);
     }
   } finally {
     clearInterval(tt); VEC.sentTo = null;
@@ -264,12 +267,40 @@ Rules:
 - Use the vector tool for reactions (action=react), typing, reading recent messages here, and Mini Apps (xdc_apps, xdc_join, xdc_read, xdc_send).
 - Today is ${longToday()} (${TZ}). Each message starts with when it was sent.`;
 }
+// ---- Vector links (Vector 0.5.2's golink.rs; the host reads them the same way, host/golink.cjs) ----
+// https://vectorapp.io/go#c/<community>[/<channel>[/<message>]] or #m/<message>: a place named by ids its members hold.
+// A link isn't an invite: it opens nothing for someone who isn't in that community.
+const VEC_GO_RE = /(?:https?:\/\/(?:www\.)?vectorapp\.io\/go\/?#|vector:\/\/go#|https:\/\/web\.vectorapp\.io\/#go\/)(c\/[0-9a-fA-F]{64}(?:\/[0-9a-fA-F]{64}){0,2}|m\/[0-9a-fA-F]{64})(?![0-9a-fA-F])/g;
+function vecGoLinks(text) {
+  return [...String(text || '').matchAll(VEC_GO_RE)].map(m => { const p = m[1].toLowerCase().split('/'); return p[0] === 'm' ? { url: m[0], message: p[1] } : { url: m[0], community: p[1], channel: p[2], message: p[3] }; });
+}
+function vecGoNote(text) {
+  const links = vecGoLinks(text); if (!links.length) return '';
+  return '\n[Vector links in it, written out whole:\n' + links.map(l => {
+    if (!l.community) return `- ${l.url}: a link to a DM message (${l.message}); it opens only in that DM.`;
+    if (!l.channel) return `- ${l.url}: a link to community ${l.community}. A link isn't an invite: if you aren't in it, ask for an invite (vector action=join takes an invite link).`;
+    const c = VEC.chans[l.channel], head = `- ${l.url}: a link to channel ${l.channel} in community ${l.community}${l.message ? `, at message ${l.message}` : ''}.`;
+    return c ? `${head} You are in it (${c.label}): its chat id is ${l.channel}.` : `${head} It isn't one of your channels: a link isn't an invite, so ask for an invite to the community (vector action=join takes an invite link). Once you're in, its chat id is ${l.channel}.`;
+  }).join('\n') + ']';
+}
+// a quote, shortened, but never through the middle of a link
+function vecQuote(text, n = 120) {
+  const t = String(text || ''); if (t.length <= n) return t;
+  const m = /\S+$/.exec(t.slice(0, n)); const end = m && /^[a-z]+:\/\//i.test(m[0]) ? n + /^\S*/.exec(t.slice(n))[0].length : n;
+  return t.slice(0, end) + (end < t.length ? '…' : '');
+}
 // ---- the vector tool ----
 function vecTarget(to) {
   const t = String(to || '').trim();
   if (!t || /^(here|this|current)$/i.test(t)) { if (cur?.vec?.chat_id) return cur.vec.chat_id; throw new Error('say who: to = an npub, a channel id, a name, or "partner"'); }
   if (/^(partner|owner|me|boss)$/i.test(t)) { if (!S.vecOwner) throw new Error('no npub is set for the person you work with (Config → Vector messenger)'); return S.vecOwner; }
   if (/^npub1/.test(t) || /^[0-9a-f]{16,}$/i.test(t)) return t;
+  { const l = vecGoLinks(t)[0];
+    if (l && l.url.length === t.length) {
+      if (l.channel) return l.channel;
+      throw new Error(l.community ? `that link names community ${l.community}, not a channel in it: use one of its channels (vector action=communities lists them)` : 'that link names a message in a DM: say whom to write to instead (an npub, or "partner")');
+    } }
+  if (VEC.chans[t] || VEC.names[t]) return t; // a channel or contact she already knows, by its id
   const lc = t.toLowerCase().replace(/^#/, '');
   for (const [id, n] of Object.entries(VEC.names)) if (String(n).toLowerCase() === lc) return id;
   for (const [id, c] of Object.entries(VEC.chans)) if (c.name?.toLowerCase() === lc || c.label.toLowerCase() === lc || `${c.name} ${c.community}`.toLowerCase() === lc) return id;
@@ -277,8 +308,13 @@ function vecTarget(to) {
 }
 const VEC_ACTIONS = {
   public: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
+    'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel']),
 };
+// Vector 0.5.2: channel views are chat, forum and voice (Discord's word "text" means chat)
+const vecView = k => { const v = String(k || '').toLowerCase(); return v === 'text' ? 'chat' : v; };
+// the community of a channel (from the communities she has listed), or the one given
+const vecCommunityFor = (a, ch) => String(a.community_id || VEC.chans[ch || '']?.community_id || VEC.chans[cur?.vec?.chat_id || '']?.community_id || '');
 async function vectorTool(a) {
   const act = String(a.action || '').toLowerCase(); const sc = vecScope();
   if (!S.vecOn) throw new Error('Vector messenger is off (Config → Vector messenger)');
@@ -292,7 +328,42 @@ async function vectorTool(a) {
     case 'react': { const to = target(); await vcall('react', { chat_id: to, message_id: String(a.message_id || ''), emoji: String(a.emoji || '👍') }); return `Reacted ${a.emoji || '👍'}.`; }
     case 'typing': { const to = target(); await vcall('send_typing', { chat_id: to }); return 'typing…'; }
     case 'edit': { const to = target(); await vcall('edit_message', { chat_id: to, message_id: String(a.message_id), content: String(a.text ?? '') }); return 'Edited.'; }
-    case 'delete': { const to = target(); await vcall('delete_message', { chat_id: to, message_id: String(a.message_id) }); return 'Deleted.'; }
+    case 'delete': {
+      // hers anywhere (in a DM, her copy of one she received too); someone else's in a channel is moderation (hide)
+      const to = target();
+      try { await vcall('delete_message', { chat_id: to, message_id: String(a.message_id) }); return 'Deleted.'; }
+      catch (e) {
+        if (!/not_mine/.test(String(e?.message || e))) throw e;
+        if (sc === 'public') throw new Error('that message is not yours, and taking it down is moderation: not from this chat');
+        await vcall('hide_community_message', { chat_id: to, message_id: String(a.message_id) }); return 'Not yours: taken down as a moderator (hidden).';
+      }
+    }
+    case 'hide': { const to = target(); await vcall('hide_community_message', { chat_id: to, message_id: String(a.message_id) }); return 'Taken down (hidden) as a moderator.'; }
+    case 'nicknames': { const c = vecCommunityFor(a); if (!c) throw new Error('which community? community_id'); return truncateHead(await vcall('get_community_nicknames', { community_id: c })); }
+    case 'nickname': {
+      const c = vecCommunityFor(a); if (!c) throw new Error('which community? community_id');
+      const n = String(a.npub || '').trim(); const who = !n || /^(me|myself|self|mine)$/i.test(n) ? VEC.npub : vecTarget(n);
+      return await vcall('set_community_nickname', { community_id: c, npub: who, nickname: String(a.nick ?? a.nickname ?? '') });
+    }
+    case 'voice_join': {
+      const ch = String(a.channel_id || (a.to && !/^here$/i.test(a.to) ? vecTarget(a.to) : cur?.vec?.chat_id) || ''); const c = vecCommunityFor(a, ch);
+      if (!ch || !c) throw new Error('which voice channel? channel_id (action communities shows each channel\'s view)');
+      return await vcall('voice_join', { community_id: c, channel_id: ch }, { timeoutMs: 120000 });
+    }
+    case 'voice_leave': return await vcall('voice_leave');
+    case 'voice_state': return await vcall('voice_state');
+    case 'create_channel': {
+      const c = vecCommunityFor(a); if (!c) throw new Error('which community? community_id');
+      const fuller = a.kind || a.view || a.topic || a.category_id;
+      const r = fuller ? await vcall('create_channel_with', { community_id: c, name: String(a.name || ''), private: !!a.private, ...(a.kind || a.view ? { view: vecView(a.kind || a.view) } : {}), ...(a.topic ? { topic: String(a.topic) } : {}), ...(a.category_id ? { category_id: String(a.category_id) } : {}) })
+        : await vcall('create_channel', { community_id: c, name: String(a.name || ''), private: !!a.private });
+      await vecRefreshCommunities().catch(() => {}); return r;
+    }
+    case 'edit_channel': {
+      const ch = String(a.channel_id || ''); const c = vecCommunityFor(a, ch); if (!ch || !c) throw new Error('which channel? channel_id');
+      const r = await vcall('edit_channel', { community_id: c, channel_id: ch, ...(a.name ? { name: String(a.name) } : {}), ...(a.topic != null ? { topic: String(a.topic) } : {}), ...(a.kind || a.view ? { view: vecView(a.kind || a.view) } : {}) });
+      await vecRefreshCommunities().catch(() => {}); return r;
+    }
     case 'send_file': {
       const to = target(); const p = vfs.norm(String(a.path || ''), '/'); if (!vfs.isFile(p)) throw new Error(`${p} is not a file in the vault`);
       const bytes = vfs.readBytes(p); if (bytes.length > 25 * 1048576) throw new Error('files over 25 MB are not sent');
@@ -316,7 +387,7 @@ async function vectorTool(a) {
       if (p?.name || p?.display_name) VEC.names[n] = p.display_name || p.name; return truncateHead(JSON.stringify(p || {}, null, 1));
     }
     case 'set_profile': return await vcall('update_profile', { name: String(a.name || ''), about: String(a.about || ''), avatar: String(a.avatar || ''), banner: String(a.banner || '') });
-    case 'communities': { const l = await vecRefreshCommunities(); return l.length ? l.map(c => `${c.name} (community ${c.community_id})${c.dissolved ? ' [closed]' : ''}\n${(c.channels || []).map(ch => `  #${ch.name} — channel ${ch.channel_id}${ch.private ? ' (private)' : ''}${vecChannelAllowed(ch.channel_id) ? ' · whitelisted' : ''}`).join('\n')}`).join('\n') : 'Not in any community.'; }
+    case 'communities': { const l = await vecRefreshCommunities(); return l.length ? l.map(c => `${c.name} (community ${c.community_id})${c.dissolved ? ' [closed]' : ''}\n${(c.channels || []).map(ch => `  #${ch.name} — channel ${ch.channel_id}${ch.view && ch.view !== 'chat' ? ` (${ch.view})` : ''}${ch.private ? ' (private)' : ''}${vecChannelAllowed(ch.channel_id) ? ' · whitelisted' : ''}`).join('\n')}`).join('\n') : 'Not in any community.'; }
     case 'join': { const r = await vcall('join_community', { invite_url: String(a.invite_url || a.url || '') }, { timeoutMs: 240000 }); await vecRefreshCommunities().catch(() => {}); return r; }
     case 'invites': return await vcall('list_pending_invites');
     case 'accept_invite': { const r = await vcall('accept_pending_invite', { community_id: String(a.community_id) }); await vecRefreshCommunities().catch(() => {}); return r; }
@@ -356,10 +427,12 @@ async function vectorTool(a) {
   }
 }
 const VEC_TOOL_DEFS = [
-  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PERSON_NAME}}), or "here" (the Vector chat you are answering). raw calls any vector-agent tool by name (only with {{PERSON_NAME}}).',
+  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate; channels with a kind: text, voice or forum; nicknames, yours with npub "me"), delete your own messages (in a DM also your copy of one you received) and take down one someone else sent, as a moderator (hide), be present in a voice channel (voice_join: no audio, you hear nothing; voice_leave; voice_state shows who is there) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PERSON_NAME}}), or "here" (the Vector chat you are answering). raw calls any vector-agent tool by name (only with {{PERSON_NAME}}).',
     parameters: { type: 'object', properties: {
-      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'raw'] },
+      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel', 'raw'] },
       to: { type: 'string', description: 'npub, channel id, name, "partner" ({{PERSON_NAME}}) or "here"' },
+      channel_id: { type: 'string', description: 'voice_join, edit_channel: the channel' }, kind: { type: 'string', enum: ['text', 'voice', 'forum'], description: 'create_channel, edit_channel' },
+      nick: { type: 'string', description: 'nickname: the nickname (empty clears it)' }, private: { type: 'boolean' }, category_id: { type: 'string' },
       text: { type: 'string', description: 'send/reply/edit: the message' },
       message_id: { type: 'string', description: 'reply/react/edit/delete/download/xdc_join: the message' },
       emoji: { type: 'string' }, path: { type: 'string', description: 'send_file: vault path; download: where to save (optional)' },

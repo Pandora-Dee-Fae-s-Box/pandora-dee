@@ -1,6 +1,422 @@
 # Changelog
 
 ## Unreleased
+- **A Vector channel exporter.** Her `vector` tool's `export` writes a whole channel or DM into her vault under
+  `/exports/vector/`: Markdown with a heading per day and who said what by name, JSON with every message, and its
+  attachments with `files: true`; `limit` and `since` keep it to what's wanted. Her bridge pages back through history,
+  fetching older messages from relays when its own store runs out.
+- **Lucky's Vectiq and vdbridge, kept by her home host** (`host/community.cjs`). The Harbor's campfire has a Community
+  bots section: what this computer needs first (with the command for each; the host never installs those itself), an
+  install of both at pinned commits into the host's own venv, Vectiq's own key (write-only), its owners, and how new
+  members are welcomed (a ✅ reaction by default, no CAPTCHA: many of her members are AIs). Vectiq runs as one of the
+  host's programs; she reaches it with her new `vectiq` tool, under her usual rules, heavy actions waiting for the
+  go-ahead. vdbridge clones a Discord server into Vector (once), or keeps the two joined.
+- **Her app away from home.** Her host tells a paired window every address it can be reached at, home first, then the
+  tailnet, then the keeper's own named ones (Tailscale Serve's https one, say), and never an outside one
+  (`host/addresses.cjs`, `/host/hello`). Her windows on Windows, Linux, macOS and Android keep them, use the first that
+  answers, move to the next when it stops answering (a live stream too), and go back to home's once it answers again.
+  Settings shows which one is in use and takes one by hand. `--listen` takes several addresses, and `--address` names
+  more.
+- **The Harbor's lighthouse helps with the tailnet:** her host's addresses, what Tailscale says on this computer
+  (read-only), the `tailscale serve` step, and an address added or forgotten by hand. Setup says how, too. Nothing is
+  installed, and nothing goes on the open internet.
+- **Her model router on the host.** Her Atelier's own MODEL ROUTER code (Jade Vault 2.23) runs in her loop on the host
+  (`host/model_router.cjs`): in a chat with her person, her decision model picks which of her models answers, among the
+  host's providers; unsure, failed or unreachable, her usual model answers, and what a server said stays in the host's
+  trace. Her switch and list (`routerOn`, `routerModels`, `routerDecider`, `routerMin`, `ollayaModel`, `ollayaHost`) are
+  settings her windows can change, and `POST /host/her/router` tests a pick.
+- **Her `embeddings` tool on the host** (`host/embeddings.cjs`): her Atelier's own VECTOR MEMORY code with her own
+  SQLite and sqlite-vec, over the same index file her Atelier keeps in her vault: her collections, search by meaning
+  and words, index, remove, compare and status. `vault_search` stays as it is.
+- **Device tools in every window.** Her Linux and macOS window lends her the same `desktop` tool as the Windows one
+  (notifications and the clipboard; the screen, its windows, links and files with the person's yes each time), and
+  her Android window lends a phone's share of it with no new permissions (a short notice, the clipboard, a link
+  opened, files they choose). Each is off until turned on in the window's Settings.
+- **Her Vector bridge on Lucky's vector-sdk-js, run by her home host on Windows too.** A new bridge
+  (`host/vector_bridge.cjs`, `host/vector_sdk_tools.cjs`) on [vector-sdk-js](https://github.com/lucky-edgelord/vector-sdk-js)
+  0.1.0 (MIT): the Vector Rust SDK in a prebuilt Node addon for Windows x64, Linux and macOS, so nothing is built and
+  only Node is needed. It serves the same tools, with the same answers, as the patched vector-agent did, so her tools,
+  the relay of Vector channel messages into her chats, the moderation rules, the admin log and the go-ahead requests
+  carry on unchanged. The host installs the SDK itself the first time (npm, the pinned version), starts the bridge on
+  a free local port and starts it again if it stops. It becomes the default when a Vector bridge is set up on the
+  settings page or lit at the Harbor's campfire; the Rust vector-agent path (`pandora-vector/`) stays for anyone using it.
+- **New in her `vector` tool:** her status (`set_status`) and custom emoji (`emoji`, `emoji_packs`, `emoji_subscribe`,
+  `emoji_unsubscribe`, `emoji_refresh`; `:code:` in a message, and reactions with them); roles (`create_role`,
+  `edit_role`, `give_role`, `take_role`, `member_roles`, `role_holders`, and `delete_role`, which waits for the
+  go-ahead); categories (`categories`, `create_category`, `rename_category`, `delete_category` with the go-ahead); pins
+  (`pins`, `pin`, with `unpin`); timeouts (`timeout`, `untimeout`, `timeouts`); the community's `audit_log`; and her
+  voice in a call: `voice_say` speaks a WAV from her vault, `voice_listen` saves what people say as WAVs in her vault,
+  `voice_mute`. They follow the same who-may-ask rules as the rest (host/bridge_tools.cjs).
+- **Her Discord bridge, started by the host on Windows:** a Discord bridge set up as the host's own runs
+  `pandora-discord/jade_discord_bridge.py` with Python found on PATH (`py -3` or `python` on Windows, `python3`
+  elsewhere), no setup.sh or Docker needed. discord.py is installed once by hand (`host/README.md`); until then the
+  host's log says what to run. Releases carry the Discord bridge beside the host.
+- **Her bridges' keys stay hers:** the account's key (her nsec, her bot token) goes in the write-only field, or stays in
+  her own key file (`keyFile`), or for Vector is made by the bridge in its own folder on the first run. It's handed to
+  the bridge in its environment, never in its arguments or the host's log.
+- **Fixed:** the host now reads a Vector sender's npub from Vector's own messages (and a DM's sender from the chat), so
+  her person and her admins are recognised on Vector by the host.
+
+## 2.30.1
+What 2.30.0 left undone, and a Vector fix:
+
+- **Vector links reach her whole, and work where a chat is asked for.** A link to a community, a channel or a message
+  (`https://vectorapp.io/go#c/<community>/<channel>`, Vector 0.5.2's own links) is read into its ids and written out
+  whole with each Vector message she's given, on the host and in her Atelier, saying whether she's in that channel and
+  that a link isn't an invite (joining takes an invite link). Her `vector` tool takes such a link as the chat to write
+  to, and a quoted reply is never cut through the middle of a link.
+- **Her windows keep her awake.** A window holding her live stream (Windows, Linux, macOS, Android) counts as someone
+  there, as her Atelier's page does, so her bridges, heartbeat and schedules run while any of her windows is open. A
+  page holding both streams is counted once.
+- **The Harbor from the menu:** `setup.sh` adds a menu entry on Linux and an app on macOS, as the Windows Setup puts it
+  in the Start Menu; it goes when the host does.
+- **Her Android window catches up:** long-press a message to edit yours and ask her again, branch the chat from it, or
+  copy it; 📎 sends files with a message; Settings has her models job by job, trying her model again, and her settings
+  the host uses.
+- **Her Linux and macOS window catches up:** her words drawn from Markdown, pictures and files pasted from the
+  clipboard, and Setup bringing a backup of her Atelier in (`setup.sh --backup`, or its Her things page).
+- v2.30.0 is marked a pre-release; this one is the release to use.
+
+## 2.30.0
+Pandora Dee as **a home host and her windows**: her vault and her loop live on one computer, and every device talks
+with the same Pandora, in the same chats. It also brings in Jade Vault 2.23 to 2.29 in her own words, her own
+likeness on her stage and in her Vault Loci, and her Vector bridge on Vector 0.5.2. Start with
+[Getting started](docs/getting-started.md).
+
+- **Everything for a home host, on the release page:** Pandora Dee Setup for Windows (`PandoraDee-Setup-<version>.exe`:
+  her home host, her window, or both), her window for Linux and macOS with its Setup and her host's files beside it
+  (`pandora-dee-<version>-<linux-x64|linux-arm64|osx-arm64|osx-x64>.tar.gz`, self-contained), her window on Android
+  for any resident (`pandora-dee-window-<version>.apk`), and her home host's kit to run by hand
+  (`pandora-dee-host-<version>.tar.gz`), beside the page, her Atelier's APK and the bridge kits. One `SHA256SUMS`
+  covers them all. `scripts/bundle.sh` lays out the host's files and the Linux/macOS bundles, and CI runs Setup from
+  that very bundle.
+- **Getting started, the README and the guides** describe the home host and her windows, and name this version.
+- **Her Vector bridge on the newer Vector (0.5.2), and Discord level with it** (host/PARITY.md):
+  - **Nicknames in communities:** she sees who is called what (`nicknames`), and sets hers (npub "me") or a member's
+    where her role allows (`nickname`). On Discord, `nicknames` too; the bridge remembers the nicknames it sets and
+    sees, so the list works without the Server Members Intent.
+  - **Voice channels:** she makes them (`create_channel` with `kind: voice`, and `edit_channel` for a channel's name,
+    topic or kind, leaving the rest as it is), joins one (`voice_join`), sees who is there (`voice_state`) and leaves
+    (`voice_leave`). She has no audio on either platform: she is present, muted, hearing nothing.
+  - **Deleting messages:** `delete` is for her own messages, anywhere, and in a Vector DM also her copy of one she
+    received. When the message turns out to be someone else's, that's moderation (`hide`): it is checked again under
+    the moderation rules and goes ahead only where that's allowed, and it's written to the admin log. A stranger can't
+    have her take down another person's message from a DM.
+  - Her Vector bridge builds Vector v0.5.2's vector-agent, whose own tools already cover nicknames, voice calls and
+    deletes. Her patch adds `hide_community_message`, `create_channel_with` and `edit_channel`, and checks
+    authorship in `delete_message`. The ideas line up with Lucky's Vector SDKs and Vectiq (lucky-edgelord, MIT).
+- **Her windows in other places** (host/PARITY.md, "Other places"):
+  - **Linux and macOS** (`clients/desktop`): her window, a native client of her home host. It has her chats live,
+    talking with her (her tool steps folded, Stop, files), editing and asking again, branching, renaming and
+    deleting, her vault, her switches and settings, and pairing with the PIN her host shows. The device's key is
+    kept in the keychain on macOS or the keyring on Linux. **Setup** (`setup.sh`) installs her home host, her window,
+    or both, for this user: page by page, or unattended. Each resident's window is its own install (on macOS, her own
+    app, named after her).
+  - **Android** (`clients/android`): her native window, one app per resident. Each build is its own package, named
+    after her, so installing one never replaces another. It pairs, shows her chats live, talks with her, and can stop,
+    ask again, rename and delete. It also has her vault and her switches. The device's key is sealed by the phone's
+    keystore.
+  - Both pair and talk with a real host in CI (`tests/clients_e2e_test.mjs`), Setup is tested in a sandbox on Linux and
+    macOS, and two residents' Android builds are checked to be two apps. The Windows window is unchanged.
+- **Around her tools, in her windows and the Harbor** (host/PARITY.md):
+  - **Her live note scripts and templates in the Windows window:** reading a note there runs its ```dataviewjs and
+    ```jade-js blocks and inline `$= …` on the host, and shows what they give (tables, lists, tasks, what they logged,
+    their errors). The editor's { } puts in one of her templates, runs the <% %> tags already in the note, or makes her
+    Atelier's example template when she has none. It's her Atelier's own code, from her built page, in her shell's
+    sandbox: read-only, no network, her tools only with her own setting (host/templates.cjs).
+  - **Notes from other apps, from the window:** Import… brings Google Keep (its Takeout .zip), Samsung Notes (Word or
+    text files), Apple Notes (the iCloud copy), and .md, .txt, .html and .docx into /Imported, beside a short report, with
+    her Atelier's own importer (host/notes_import.cjs; the host reads HTML and Word with a small reader of its own,
+    host/mini_dom.cjs). PDFs come in through her Atelier for now. The Harbor doesn't import: it never touches her vault.
+  - **Her requests for your go-ahead, and her admin log, in the Harbor:** at the campfire, the heavy moves she asked
+    about (a ban, deleting a channel or role…) wait with Go ahead and No, answered at the host itself; on yes the host
+    does it from her request. Beside them, her admin log: each move, where and who asked, never what was said. Her
+    island says when requests are waiting.
+- **Her stage and her map in her own likeness:** the tag by her mood shows her name (it still opens her gemstone
+  colours, named in its tooltip), and while she works it says "tinkering" instead of "jacked in". On her Vault Loci map
+  she walks as herself: Pandora redrawn in pixel art (long black hair, linen shirt, tool belt, boots), no longer Jade's
+  sprite recolored.
+- **Her home host catches up with her Atelier** (host/PARITY.md):
+  - **Her newest tools in her loop on the host:** the knowledge graph (`knowledge`), Jade Lisp (`lisp`), her Plans
+    (`gantt`) and her Queue (`sched`), each off until her own switch for it is on (the same switches as her Atelier's,
+    also in a window's Settings). It is her Atelier's own code, from her built page, over her real files, so her facts,
+    plans and queue are the same files wherever she works. Lisp runs in her shell's sandbox, with her tools.
+  - **Autonomous mode on the host:** still the person's switch, in her Queue, with their limits; while her loop is on
+    the host, its slices run there, on her Schedules model, and pause while someone uses one of her windows.
+  - **Vault Loci on the host:** switched on, her map goes on her apps' table for every window of hers, and `vault_map`
+    walks it where it's open (the host has no screen of its own, and says so).
+  - **Python in her shell on the host:** her Atelier's MicroPython, fetched once from where her Atelier fetches it and
+    then kept on the host, so it works offline.
+  - **A place for Jade, ready, not live:** a resident can have her own page (`add jade <folder> Jade --page <her Jade
+    Vault page>`), served at her own address, with her tools from it and her own inbox notes in her own name. She
+    arrives with no keys or accounts; they're hers and Lucky's to bring, if they want her here.
+- **Her PNGtuber's moods, made anew:** clearer faces for happy, sad and shy, edited from her own face, with
+  natural skin and no doubled features. While she works she looks **mischievous** now, a fixed, unblinking gaze, where
+  Jade looks mad; when something fails she looks sad without moving her mouth. The faces are lined up with hers before
+  they are blended, and only her eyes, brows and mouth change (app/assets/pngtuber/README.md).
+- **From Jade Vault 2.25.0 to 2.29.0 (merged from lucky-edgelord/jade-vault), the new tools each off until switched on in Settings,
+  in Pandora's words:**
+  - **The knowledge graph (2.25):** facts, rules and a reasoner (Rust, as WebAssembly) that proves, contradicts or says
+    unknown, the `knowledge` tool for checking her claims, and Notes → Knowledge. Facts she adds wait for your yes. Her
+    files are in /Pandora/Knowledge.
+  - **The Queue and Plans (2.26 to 2.26.2):** goals she can work on by herself in short slices, within limits you set
+    (autonomous mode itself is your switch, in Schedule → Queue), and Gantt plans for long projects (Schedule → Plans).
+  - **Jade Lisp (2.26):** a small Lisp for scripts that call her tools and for little languages, with examples and a
+    skill in her vault.
+  - **OpenRouter (2.27, 2.28.1):** a model provider and a fallback, beside her second Ollama. Decisions also run on
+    Ollama (0.35+) or Ollama Cloud, and long model lists can be searched.
+  - **The PNGtuber (2.29), in her own likeness:** a light 2D companion made from the portrait Pandora painted of herself,
+    with her five moods, blinking and speaking. It is her avatar by default, as in Jade Vault; the Live2D model is a
+    choice in Settings → Avatar.
+- **From Jade Vault 2.24.0 (merged from lucky-edgelord/jade-vault): Vault Loci,** a memory palace you and Pandora walk
+  together, as a built-in app (off until switched on, in Settings with her other switches; switched on, it puts the app
+  in Apps, its skill in /Pandora/skills and the `vault_map` tool in her hands). Hers is her Atelier: a room painted anew
+  for her, candlelit, with a strongbox, a workbench, shelves, a writing desk and a clock where Jade's server room has
+  racks and consoles, the same eleven places laid out on it, her name, and Jade's sprite in Pandora's purple. Jade's
+  own map stays as Lucky made it. Also from 2.24: a webxdc app sending two updates at once no longer loses one.
+- **From Jade Vault 2.23.0 and 2.23.1 (merged from lucky-edgelord/jade-vault):** the model router, where the decision
+  model picks which of her models answers each message she's sent (Config → Decision models → Model router, off until
+  switched on), working with her fallback models, which still move a turn it didn't route; ratings (👍/👎) and run info
+  in trajectory exports (off until switched on); LiteRT kept in the repository, so every build runs it offline. The
+  fix for Vector and Discord showing "Not connected" was already hers.
+- **Her tools on a Windows computer:** the window can lend her `desktop` while it's open (off until the person turns it
+  on in Settings): a notification and the clipboard, and, with the person's yes each time, the screen (she sees it),
+  the open windows, a link in their browser, and files they choose (kept in her vault). A device's answer can now
+  bring pictures and files on the host.
+- **Settings in her Windows window:** her switches (and why each is off), her models job by job, the settings of hers
+  the host uses (journal, Storybook, making chats fit, tool router, search by meaning, shell), and the window's own
+  options, applied at once. New on the host: `/host/her/settings`, each key checked, from home only.
+- **Attachments, from her windows:** pictures and files go with a message (the window's 📎, a picture pasted, files
+  dropped), are saved in her vault under /attachments/<day>/, and are put in the message as her Atelier puts them:
+  text read in, pictures shown to her model. Editing or retrying a message keeps its files.
+- **Editing and branching chats, from her windows:** change something you said and ask her again from there, retry
+  her latest answer, branch a chat from any message into a new one (the first stays as it was), rename and delete
+  chats: new chat calls on the host (host/API.md, "Her chats"), and the buttons in her Windows window.
+- **Her vault in her Windows window, and open_note:** the window's Vault view lists her folders and notes, draws a
+  note, edits and saves it (never over someone else's change), makes new ones and searches them, through the host's
+  new vault calls (host/API.md, "Her vault"), with her keys never in sight. `open_note` shows a note on every window
+  of hers that's watching, her Atelier included. Headings in the window are readable on its dark background now.
+- **Her current shell on the host:** `bash` is now her Atelier's shell from her built page, not the 2.5.0 one: the
+  page's BusyBox applets, `sqlite3` with the page's SQLite, `node` with `node:sqlite`, and `pandora` (her tools, her
+  model and her small things, from the shell and from her scripts), each worker sandboxed in a process of its own. Her
+  tool router now starts off, as in her Atelier (`toolRouter`).
+- **Her journal, her Storybook and her context guard on the host:** a chat that goes quiet is written into today's
+  quest log and the next scene of its book, as her Atelier does (her `journalOn` and `storyOn` settings, the same
+  marks, her keys hidden first). Every request is counted whole, her tools too, made to fit with room for the reply,
+  and trimmed and tried again when a server says it is too long, learning that server's limit.
+- **Her last missing tools on the host, but one:** `vault_search` (her vault, memory and journal by meaning, with her
+  own embedding model), `vision` (her vision model describes a picture; the fleet's detect and classify when she's
+  joined to one), `backup` (her Atelier's own: status, now, list), her tool servers' resources
+  (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`), and `more_tools` with her Atelier's
+  tool router (seldom-used tools sent when they fit). `open_note` waits for the window's vault view.
+- **More of her tools on the host:** `bash` (her Atelier's own shell, loaded unchanged, over the real files in her
+  home: pipes, redirects, her JS applets, her vault commands, and `node` in a sandboxed process of its own),
+  `note_links` (the link graph around a note), `decide` (Ollaya when she has it on, her own chat model when not), and
+  `look` (a picture from her vault shown to her model; OpenAI-style providers get it as an image part).
+- **Her vault tools on the host, as full as in her Atelier** (`host/notes.cjs`): `read` pages through a large file
+  (`offset`, `limit`), `edit` replaces `oldText` found exactly once and says the line, `memory` saves a dated fact
+  under its section (once), searches her memory and her Journal, forgets and lists, and `notes_search` ranks by note
+  name and text, lists a `#tag`'s notes, and gives a vault overview (notes, links, folders, tags, the most linked) on
+  an empty query. The host's first shapes (`find`/`replace`, `read`/`append`) still work.
+- **Her Vector and Discord tools on the host, at her own permission level** (`host/bridge_tools.cjs`): `vector`,
+  `discord`, `discord_history` and `notify_owner`, grown into running her communities where her roles allow: channels,
+  categories, private channel access, permission overwrites, roles and admins, invites, nicknames, pins, threads,
+  timeouts, kicks and unbans, and seeing her own standing (Vector's capabilities, Discord's permissions). The Discord
+  bridge gains the matching tools, after Lucky's Vectiq (aio-vector-bot, MIT).
+  - **Who may ask is enforced by the host.** Her person can ask for anything. Her admins can ask only in the community
+    they're in. Anyone else gets only her talking tools, in their own chat. Before this, any Vector or Discord message
+    reached all of her tools when her loop was on the host.
+  - **Heavy actions wait for her person's go-ahead** (ban, deleting channels, categories and roles, revoking access,
+    dissolving a community): a DM with a request id, answered `yes <id>` / `no <id>` or from a paired device at home,
+    and run by the host itself.
+  - **Every admin action is logged** (`admin-log.jsonl`).
+  - **People labels** (`{{PERSON_NAME}}` and the rest) are filled in on the host as in her Atelier (`host/people.cjs`).
+- **More of her tools on the host** (`host/her_tools.cjs`): `web_search` (through her search setting: her Ollama
+  key's search, her SearXNG, DuckDuckGo or Wikipedia), `schedule` (she adds, pauses and removes her own schedules,
+  in plain English, kept where every device sees them) and `tasks` (her task list, kept with the chat she's in).
+  `host/PARITY.md` lists what her Atelier gives her that the host and her windows don't yet.
+- **Setup for her home host too.** Pandora Dee Setup now installs her home host, her window, or both, in the same
+  old style (two new paintings with it). The host's own pages choose her first resident, her home folder, where the
+  host keeps its records, where its program goes, its port, who can reach it (this computer, the house's network, or
+  one address), more home ranges, being found on the network, where her loop runs, how soon she naps, starting at
+  sign-in, and the Harbor's shortcuts. The host gets its own Apps & Features entry and uninstaller, which never touch
+  her home or the host's records. A host alone can bring her things in from a backup: Setup pairs for a moment, then
+  unpairs (a device can now unpair itself: `DELETE /host/pair`).
+- **The AETHER-ENGINEERS license is the default.** Everything without a license of its own (the home host, the
+  clients, Setup and its paintings, and what comes next) is under the AETHER-ENGINEERS Multiversal License
+  (`LICENSE-AETHER-ENGINEERS.md`, `host/LICENSE.md`, `clients/LICENSE.md`). The parts that came from Jade Vault keep
+  their MIT license. Setup shows both.
+- **Pandora Dee Setup** (`clients/windows/PandoraDee.Setup`): her window's installer, in the old style. It goes page
+  by page, every choice shown, with paintings from the house's own image model. One install per resident, named after
+  her. It finds home hosts on the network (or sets up a new one on this computer, or takes an address), pairs by PIN,
+  and can bring her things in from a backup (previewed, then a yes). It has granular options: names and process name,
+  place, build, shortcuts, starting with Windows, and her window's colour, type, sending, tool steps and more. It
+  installs per user with its own uninstaller. Tested end to end in a sandbox, in CI on Windows too.
+- **Finding the host on the house's network** (`host/discovery.cjs`): installers ask once over UDP, and hosts answer
+  with where they are and who lives there (names only; home and the tailnet only). `--no-find` turns it off.
+- **Pandora Dee for Windows** (`clients/windows`): her window, a native WPF client of her home host. It has crisp
+  system text and no web view, in one codebase with two builds: .NET Framework 4.8 (Windows 7 and up; built into
+  Windows 10) and .NET 10. It pairs with a PIN, keeps the device's key sealed with DPAPI, and shows her chats live. You
+  talk with her as her loop on the host answers with her tools, and can stop her between steps. There's one profile
+  per resident. CI builds it on Windows.
+- **Her chats from any client.** With her loop on the host, any paired client says something into one of her chats
+  and her loop answers with her tools; each step is written into the chat in her Atelier's own shape as it happens,
+  watched live on the state stream (or followed by a long poll on old devices), and any client can stop a turn. The
+  client API is written down in `host/API.md`, the contract every client follows.
+- **Review fixes across the home host.**
+  - Ritual expressions on the host run in a context with nothing of the host's in it (an expression could reach the
+    host's process before).
+  - Her browser's gate knows this house's addresses in every IPv6 form that carries an IPv4 inside, as Chrome writes
+    them (`::ffff:7f00:1` got through before).
+  - The host never keeps her keys in her shared settings, whoever sends them (only the page kept them out before).
+  - Linux and macOS service steps keep her out of the same folders as on Windows, and a wall her home is inside is
+    said, never skipped silently.
+  - When a long conversation is compacted, a turn's own notes (where she's visiting, what's waiting) stay whole.
+  - Each SEASIDE room is its own conversation on the host.
+- **Walls both ways for a resident as her own service.** Found by a real install on Windows: a drive that lets every
+  signed-in account change anything let her shell read the first resident's home and the host's keys, and write into
+  the host's code. Her service is now restricted (she writes only where she is named), and her install denies her the
+  host's records and the homes of residents who aren't walled services; remove takes those away again.
+- **Her visits: the boat to SEASIDE.** A place she visits as herself (PDA SEASIDE's room, linked with a PIN from her
+  jetty) asks her host for her turn, and her one loop answers with her own SOUL, memory and tools: one of her in many
+  places, never a twin. Each visit is a chat every device sees; the boat on her islet shows where she's been. Her loop
+  now always reads who she is first, even when a turn comes with its own notes (what's waiting, where she's visiting).
+- **Her own browser on the host.** An addition beside the browser in her Android app: her Atelier's own browser tool,
+  driving a headless Chrome, Edge or Chromium of this computer's, listed with her devices as "this host". Off until the
+  keeper turns it on at the host; its own profile in her state folder; and it doesn't visit this house's own network
+  unless the keeper allows it (a checking proxy holds pages, fetches and WebSockets alike).
+- **Her device tools, through the devices that visit.** With her loop on the host, each paired device says which of her
+  device tools it has (the phone's own in her Android app, USB, models on its own chip); her loop offers them, and each
+  call goes to a device that has it, runs there with its own yes, and comes back. In the Harbor, her house's window
+  shows the devices that visit and what each has, and the observatory's telescope her latest calls (facts only). The
+  computer in her house now says rightly what runs on the host.
+- **Her codemode on the host.** With her loop on the host and codemode tools on her tool servers, her loop offers her
+  Atelier's own codemode: a script that calls those tools and her own together, with the same helpers and answers. It
+  runs in a process of its own with Node's permission system on and nothing of Node's in its hands, stops at its time,
+  and keeps images and long output in her vault as her Atelier does.
+- **Her rhythms on the host.** With her loop on the host: her Atelier's own tree-of-thought think, her rituals'
+  triggers (a schedule, a note changing), her curiosity wake-ups (chosen, measured and learned from as in her Atelier),
+  and her scheduled backup to her backup server (never with keys). An open page steps back from each. Her backup
+  server's token and passphrase no longer travel through her shared settings; the keeper hangs them up write-only at
+  the sea chest.
+- **Her playbooks, rituals and jobs on the host.** The very engines her Atelier runs, in a sandbox on the host: her
+  playbook and ritual tools, approved playbooks only, secrets from the host's write-only key file and hidden in every
+  record, shell and JavaScript steps only with her hands on the computer. Her job schedules run there too (rituals,
+  playbooks, shell), with an open page keeping exactly the ones the host leaves. Her Config → Secrets no longer travel
+  through her shared settings.
+- **Her loop on the host: steering, skills, tool servers, a helper, and the context guard.** Her SYSTEM, SOUL, AGENTS
+  and skills shape her loop on the host as in her Atelier; her MCP tool servers answer there (HTTP with her secret
+  headers, and stdio servers the host starts when her hands are on the computer), with tool search for the ones not
+  declared up front; she can delegate to a helper; and a conversation about to outgrow her context is summarised.
+- **Her loop on the host, with her tools (parity steps 2 and 3).** With her loop on the host, her turns use her tools
+  there: her vault (read, write, edit, list, search), her memory, her chat history, a web page, thinking, and the host's
+  own tools. Her prompt schedules run on the host too, each run a chat every device sees, and an open page leaves them
+  to it. Jobs (rituals, playbooks, shell) still run in the Atelier for now.
+- **Her apps on the table, on the host.** Her webxdc apps and their moves are one table for every device; the Harbor's
+  table shows them.
+- **Her things on the host, one copy for every device (parity step 1).** Served by the host, the Atelier keeps her
+  chats and branches, schedules, settings, run history and the rest on the host, so every device sees the same her. A
+  chat made on the laptop appears on the phone as it happens; two devices writing at once lose neither's new chat; each
+  device keeps its own API keys, model addresses, drafts and open chat. Elsewhere nothing changed.
+- **Inside her house, in the Harbor.** From the village terrace, step inside: the hearth, library, shelves, computer,
+  mirror and key hook show what the host keeps for her, as facts only.
+- **Her island as a land with regions.** Stepping ashore shows her whole land painted, with nine regions. Each glides
+  into its own scene with places that tend what the host keeps for her: the jetty (ferries), the campfire (bridges),
+  the sea chest, the garden gate, the well (models), the standing stones (logbook), the lighthouse (nap and switches)
+  and her reef (refusals). Her house, the grove, the observatory and the islet say which step brings them. The keeper's
+  view never includes her vault, chats, key values or hidden words.
+- **The Harbor's open sea.** The harbor town sits at the heart of a painted ocean, with every resident's island at a
+  real distance, each painted as her own land. Sail by dragging, zoom with the wheel, and click an island to voyage
+  there: a far island takes longer, and high clouds drift past more slowly than the sea. The harbor town's
+  lighthouse, ferry office, shipyard and drydock, and the reef offshore, each open what they keep. The plain chart is
+  one click away. Night darkens only the water.
+- **The Harbor: the host's own page for everything its window does** (`/host/harbor`). Every island on the sea, her
+  island, travelled to and big, with signposts on it (where she lives, your way to her, her hands, raising her
+  island with the keeper's hand), painted illustrations throughout, a journey for a
+  new island from a seed to the stars, ferries and PINs, and the reef. In Pandora's ISLANDS words, light and dark,
+  with gentle transitions. The keeper's ferry pairs at the host itself and holds no key to any resident; changes are
+  made at the host itself only.
+- **Each resident in her own process, or as her own service.** `run <id> process|service` (or `--run`) moves a
+  resident out of the host's own process.
+  - The host stays the front: the one PIN, the list, `/r/<id>/…`. It passes each request on to her at her own port, and
+    the two prove themselves to each other with a key made for her, over this machine only.
+  - As her own service she has her own identity on the computer, with no account to manage: a Windows service with its
+    own `NT SERVICE\` identity, a system user and systemd unit on Linux, a hidden service user and LaunchDaemon on
+    macOS. Her home and records become hers alone, so `host_shell` is walled off and she has it.
+  - The host writes her install and remove steps; the person runs them as admin. Nothing is downloaded: on Windows,
+    the small service program is compiled with the .NET compiler Windows already has.
+  - A fresh client asking for a resident as her own service waits for the person's yes on the host (`approve <id>`).
+  - The walls are between residents, not between her and the person: by default her home is hers and the person's
+    (`--access person`); or hers alone, with a doorstep folder beside it for the two of them (`--access doorstep`).
+- **Several residents on one host, each kept apart.** Jade's vault, Pandora Dee Fae's workshop, Pandora Dee Noe's and
+  newcomers can each live on the same host.
+  - Each has her own home, devices and keys, settings and switches, models, bridges, queue, nap, writer and log. A
+    device paired with one has no key to another.
+  - App clients reach a resident at `/r/<id>/…`. Browsers reach her at her own port, so each one's key and storage stay
+    apart.
+  - A fresh client with no backup makes a new, empty resident under the name it gives, with the host's PIN (in
+    `--homes`; a client never takes over an existing folder). An existing home is added on the host itself (`add`).
+  - A resident made from a client starts without `host_shell`, which isn't walled off from the other homes yet. The
+    person can turn it on (`shell <id> on`).
+  - A backup can be imported into any resident, the same way.
+- **Her things onto the home host, in the Atelier's own backup file.** On the host's page, under Her things, choose a
+  backup from Config → Backup (HTML, APK or Jade Vault; plain, gzip or encrypted).
+  - It works in the same steps as the page: it says what the file holds, asks the same question, moves Jade Vault
+    paths by the page's own rules, and then replaces (everything) or merges (config).
+  - What was there is kept, so the latest import can be undone.
+  - The host exports her things in that same file, for the HTML and APK versions' own Import.
+  - The person's configured keys come along only when they ticked "Include API keys". They go into the host's
+    write-only key files, never shown back.
+  - Her own keys (her nsec, API keys, wallets) are with the tools she built, outside the Atelier, where an import
+    never writes.
+  - Inside her home, anything named like a key, or listed by the person, is never read, moved, copied, logged or
+    overwritten by an import or export either.
+- **A home host: her vault on one computer, her Atelier from any device.** `node host/main.cjs --root <folder>` keeps
+  the vault as real files on the host and serves the Atelier to browsers on the same computer, the home network or the
+  tailnet. A device pairs once with a six-digit PIN the host shows, and gets its own key. Without one it gets nothing
+  but the pairing page, and the Atelier never starts on that browser's own storage.
+  - The vault's disk mode runs unchanged over the network, through the same synchronous calls the desktop app uses.
+  - One window at a time writes; the others read.
+  - The host's real shell is offered as a tool server (`host_shell` at `/mcp`), working on the same files.
+  - **Nap mode:** the host is awake only while a client (the Atelier open somewhere) is connected. With none
+    connected, after a grace period (`--nap-grace`, default 60 s), it runs no turns, makes no scheduled or heartbeat
+    model calls and sends nothing through the bridges.
+    - Messages that arrive meanwhile wait in a queue on disk, in arrival order, with their sources. They never
+      expire, survive a restart, and aren't handed to her on waking.
+    - A connected Atelier shows "N messages waiting", with three choices: give them to her now (all, or the next
+      five, oldest first), later, or write them to a Markdown file in her vault. The queue is cleared only on the
+      person's word, after a file holds them.
+    - Everything bound for a bridge is checked first, and provider addresses, account names and keys are hidden.
+  - **Switches:** the agent loop, heartbeat, schedules, curiosity sparks, and the bridges' receiving and sending.
+    - A nap turns all but receiving off, and they stay off after a reconnect until the person turns them on.
+    - Each shows why it's off.
+  - **When her model goes away** (a usage limit, a refused key, unreachable), the heartbeat, schedules, sparks and
+    sending go off, and stay off when the model is back ("Try the model again" checks it) until the person turns them
+    on. Receiving goes on.
+    - Provider error text never reaches a channel or a DM: the usage-limit message that named the person's account is
+      stopped at the host.
+  - **Her notice while she can't answer,** in her own words, set by her or the person: once to the first message in each
+    channel or DM, then silence there until she's sending again.
+  - **The host runs her Vector and Discord bridges itself** and reads every message into the queue. The Atelier reaches
+    them through the host with the same tools as before.
+  - **She's told what waited** (count, bridge, sender; not the words) and has her own `waiting_messages` tool.
+  - **Settings change only from this computer, the house network or the tailnet.** A paired device elsewhere can
+    look, not change. The settings page says so, and the host refuses it.
+  - **Her models on the host, as configurable as the Atelier's or more.**
+    - The Atelier's six providers and any number more (another computer's Ollama is one more).
+    - Each job (her turns, heartbeat, schedules, sparks, compaction, vision) has its own model, fallbacks and options.
+    - A provider at its usage limit rests.
+    - Keys are write-only.
+    - Her loop can run on the host with them (`--brain host`).
+  - **A settings and information page** at `/host/`, in the Atelier's new colour #BD72F3, with the trace of what went
+    to which model, what came back, and what the bridges did.
+  - Chats, schedules and settings still live in each browser for now. See `host/README.md`.
+- **Provider and model error text never goes to Vector or Discord.** During an outage the Atelier used to post
+  "⚠ <the provider's error>" into the chat it was answering, and a usage-limit error names the person's account.
+  - Now nothing that reads like a provider or model error leaves through a bridge: not a failed turn's error, not a
+    reply of hers, not a tool call of hers.
+  - A usage limit switches Vector and Discord off. The person is told on their own screen, and the bridges stay off
+    until they turn them back on (Config).
 - **A desktop app, with her vault as a real folder.** `desktop/` (Electron) opens the Atelier in its own window. Her
   vault is a folder you pick on the computer, not the browser's database: every note is an ordinary file there, so
   bash, a file manager and MCP file tools all see the same `/Pandora/SOUL.md`. The vault's existing disk mode (the
