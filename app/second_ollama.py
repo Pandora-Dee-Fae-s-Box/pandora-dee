@@ -8,9 +8,9 @@
 # the provider itself
 rep("  local: { label: 'Ollama', chip: 'OLLAMA' },",
     "  local: { label: 'Ollama', chip: 'OLLAMA' },\n  local2: { label: 'Second Ollama', chip: 'OLLAMA 2' },")
-rep("  if (p === 'cloud') return new OpenAICompat({ base: 'https://ollama.com/v1'",
+rep("  if (p === 'cloud') return new FetchOllama({ host: 'https://ollama.com', headers: c.ollamaKey ? { Authorization: 'Bearer ' + c.ollamaKey } : {} });",
     "  if (p === 'local2') { const host = (c.host2 || 'http://localhost:11434').replace(/\\/+$/, ''); const cl = OllamaLib ? new OllamaLib({ host }) : new FetchOllama({ host }); cl._lib = !!OllamaLib; cl._base = host; cl.headers = {}; return cl; }\n"
-    "  if (p === 'cloud') return new OpenAICompat({ base: 'https://ollama.com/v1'")
+    "  if (p === 'cloud') return new FetchOllama({ host: 'https://ollama.com', headers: c.ollamaKey ? { Authorization: 'Bearer ' + c.ollamaKey } : {} });")
 rep("  if (p === 'cloud' && !c.ollamaKey) return",
     "  if (p === 'local2' && !/^https?:\\/\\//.test(c.host2 || '')) return 'no address set for the second Ollama (Config → Model provider)';\n"
     "  if (p === 'cloud' && !c.ollamaKey) return")
