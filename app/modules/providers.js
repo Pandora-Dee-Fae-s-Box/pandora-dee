@@ -160,7 +160,7 @@ class AICordClient {
 var aicordClient = null; // kept so the character → UUID map survives re-creating the client
 function makeClientFor(p, c = S) {
   const c0 = c;
-  if (p === 'cloud') return new OpenAICompat({ base: 'https://ollama.com/v1', key: c.ollamaKey, name: 'Ollama Cloud' });
+  if (p === 'cloud') return new FetchOllama({ host: 'https://ollama.com', headers: c.ollamaKey ? { Authorization: 'Bearer ' + c.ollamaKey } : {} });
   if (p === 'groq') return new OpenAICompat({ base: 'https://api.groq.com/openai/v1', key: c.groqKey, name: 'Groq' });
   if (p === 'llamacpp') return new OpenAICompat({ base: (c.lcppHost || 'http://localhost:8080').replace(/\/+$/, '').replace(/(\/v1)?$/, '/v1'), key: c.lcppKey, name: 'llama.cpp' });
   if (p === 'aicord') { const old = aicordClient; const c = new AICordClient({ key: c0.aicKey }); if (old && old.key === c.key) c.chars = old.chars; return aicordClient = c; }
@@ -266,7 +266,7 @@ const PE_STRONG = /reached your (?:session |weekly |daily |monthly )?usage limit
 const PE_URL = /https?:\/\/(?:www\.)?(?:ollama\.com\/(?:upgrade|settings|pricing)|platform\.openai\.com|console\.anthropic\.com|openrouter\.ai\/(?:settings|credits)|console\.groq\.com|aistudio\.google\.com|console\.mistral\.ai|platform\.deepseek\.com|together\.ai\/settings)/i;
 const PE_SHAPE = /^\s*(?:⚠|error\b|\[error\]|\w*error:)/i;
 const PE_STATUS = /\bHTTP\s?\d{3}\b|\b(?:status|code)[: ]+\d{3}\b|\(\d{3}\)/i;
-/** True when text looks like a provider's or a model's error, which must never reach a channel or a DM. */
+/** True when text looks like a provider's or model's error, which must never reach a channel or a DM. */
 function looksLikeProviderError(text) {
   const t = String(text || ''); if (!t.trim()) return false;
   if (PE_STRONG.test(t) || PE_URL.test(t)) return true;
