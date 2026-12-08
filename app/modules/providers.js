@@ -195,7 +195,13 @@ const PROV_REST = {};
 const isQuotaErr = (e, msg) => (e?.status ?? e?.status_code) === 429 || /\b429\b|usage limit|quota|too many requests|limit (?:reached|exceeded)|rate.?limit/i.test(msg || String(e?.message || e || ''));
 function restProvider(p, ms = 30 * 60000) { PROV_REST[p] = Date.now() + ms; }
 const provResting = p => (PROV_REST[p] || 0) > Date.now();
-const providerChain = () => { const prim = S.provider || 'local'; return [prim, ...(Array.isArray(S.fallbacks) ? S.fallbacks : []).filter((p, i, a) => p !== prim && PROVIDERS[p] && a.indexOf(p) === i)]; };
+// normalize the old single-string fallback into the array the rest of the code expects
+const fallbackList = () => {
+  if (Array.isArray(S.fallbacks)) return S.fallbacks;
+  if (typeof S.fallback === 'string' && S.fallback) return [S.fallback];
+  return [];
+};
+const providerChain = () => { const prim = S.provider || 'local'; return [prim, ...fallbackList().filter((p, i, a) => p !== prim && PROVIDERS[p] && a.indexOf(p) === i)]; };
 function activateProvider(p, res) {
   client = res.c; activeProv = p; models = res.models;
   S.modelBy ||= {};
@@ -287,7 +293,7 @@ function guardBridgeArgs(bridge, tool, args) {
   }
 }
 /** Her model hit its usage limit: switch Vector and Discord off (receiving and sending), and tell the person here,
- *  never in a chat. They stay off until the person turns them on, when she has a model again. */
+ *  never in a chat. They stay off until the person turns them back on, when she has a model again. */
 function bridgesOffForModel(kind) {
   const was = [];
   if (S.vecOn) { S.vecOn = false; was.push('Vector'); try { vecStop(); renderVecSettings(); } catch {} }

@@ -24,6 +24,8 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createDiskHost } = require('../desktop/disk_host.cjs');
 const { createNap } = require('./nap.cjs');
+const { createWallet } = require('./wallet.cjs');
+const { hostFetch, renderPage, looksLikeShell, tool: hostFetchTool } = require('./host_fetch.cjs');
 const { createSettings } = require('./settings.cjs');
 const { createQueue } = require('./queue.cjs');
 const { createRedactor } = require('./redact.cjs');
@@ -149,7 +151,7 @@ function createPins(event) {
  * One resident: her home folder, her own state folder (devices, log, settings, switches, keys, queue, models, the
  * Atelier's things), her own writer, nap and runtime. Nothing here reaches another resident's.
  *
- * opts: { root, state?, id?, name?, shell?, hostShell?, napGraceMs?, writerMs? }
+ * opts: { root, state?, id?, name?, shell?, hostShell?, napGraceMs?, bridgeLeaseMs?, writerMs? }
  *   root       the home folder: the vault's "/"
  *   state      where the host keeps her records; default "<root> (host)", beside the home, not in it
  *   id, name   how the host knows her (`/r/<id>/…`), and what clients show
@@ -205,6 +207,19 @@ function createResident(opts, shared) {
     event(kind, f);
     if (kind === 'wake' || kind === 'nap') { settings.setNapping(kind === 'nap'); say(kind === 'wake' ? 'Awake: a client is connected.' : 'Napping: no client connected; her switches are off.'); }
   } });
+  // an Atelier the host doesn't serve (her browser Atelier, pointed at /bridges/<name>/mcp) holds no presence stream:
+  // while it keeps reaching her bridges it counts as a connected client, so she's awake and answers herself instead of
+  // the host napping and queueing her messages. Its lease ends after a quiet spell (it polls every few seconds while
+  // open), then the usual grace period passes before the host naps.
+  const bridgeLeaseMs = opts.bridgeLeaseMs ?? 90 * 1000;
+  const bridgeLeases = new Map(); // device id → { release, timer }
+  function bridgePresence(device) {
+    let l = bridgeLeases.get(device);
+    if (!l) { l = { release: nap.connect({ device, page: 'bridges' }), timer: null }; bridgeLeases.set(device, l); }
+    if (l.timer) clearTimeout(l.timer);
+    l.timer = setTimeout(() => { bridgeLeases.delete(device); l.release(); }, bridgeLeaseMs);
+    if (l.timer.unref) l.timer.unref();
+  }
   // the bridges' keys: the person types them into the settings page; they're kept here, owner-only, and never shown
   // back (sealing them as SEASIDE's resident vault does is a next step)
   const secretsFile = path.join(stateDir, 'bridge-secrets.json');
@@ -328,7 +343,15 @@ function createResident(opts, shared) {
       p.on('close', (code) => finish(code ?? -1));
     });
   }
+  // her own wallet (host/wallet.cjs), for her Atelier too: her browser can't ask the chain itself (CORS)
+  const wallet = createWallet({ root, log: event, fetch: opts.fetch });
   const TOOLS = [
+    hostFetchTool,
+    {
+      name: 'wallet',
+      description: wallet.def.function.description,
+      inputSchema: wallet.def.function.parameters,
+    },
     {
       name: 'host_shell',
       description: "Run a command in a real shell on the home host, in her home folder (the vault's /). Relative paths are inside the home folder; $PANDORA_HOME is its full path on the host. Returns the exit code, stdout and stderr.",
@@ -366,6 +389,15 @@ function createResident(opts, shared) {
       event('tool', { device: dev.id, tool: name, action: args?.action || 'get' });
       return { content: [{ type: 'text', text: JSON.stringify(r, null, 1) }], isError: !!r.error };
     }
+    if (name === 'host_fetch') {
+      try { const r = args && args.render ? await renderPage(args, { browser: hostBrowser, on: () => browserSettings().on }) : await hostFetch(args || {}, { fetch: opts.fetch }); event('tool', { device: dev.id, tool: name, status: r.status, rendered: !!r.rendered }); return { content: [{ type: 'text', text: JSON.stringify(r) }] }; }
+      catch (e) { const why = String((e && e.message) || e); return { content: [{ type: 'text', text: `Not fetched: ${redact(why).text}` }], isError: true }; }
+    }
+    if (name === 'wallet') {
+      event('tool', { device: dev.id, tool: name, action: args?.action || 'balance' });
+      try { const r = await wallet.run(args || {}, {}); return { content: [{ type: 'text', text: typeof r === 'string' ? r : JSON.stringify(r, null, 1) }] }; }
+      catch (e) { return { content: [{ type: 'text', text: `Not done: ${e.message}` }], isError: true }; }
+    }
     if (name === 'waiting_messages') {
       if (!runtime) return { content: [{ type: 'text', text: JSON.stringify({ count: 0, messages: [] }) }] };
       const r = runtime.herTool(args || {});
@@ -382,7 +414,7 @@ function createResident(opts, shared) {
       event('tool', { device: dev.id, tool: name });
       // (no full path: what a tool returns can end up in a model's context, and from there in a message)
       const st = settings.state();
-      return { content: [{ type: 'text', text: JSON.stringify({ app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, shell: hostShell ? path.basename(shell) : 'off for you', home: '/ (her home folder; $PANDORA_HOME in host_shell)', platform: process.platform, awake: nap.awake(), model: st.model.attached ? 'attached' : `gone (${st.model.kind})`, switches: Object.fromEntries(Object.entries(st.switches).map(([k, v]) => [k, v.on ? 'on' : `off: ${v.why.join(', ')}`])), waiting: runtime ? runtime.notice() || 'nothing' : 'nothing' }) }] };
+      return { content: [{ type: 'text', text: JSON.stringify({ app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, shell: hostShell ? path.basename(shell) : 'off for you', home: '/ (her home folder; $PANDORA_HOME in host_shell)', platform: process.platform, awake: nap.awake(), model: st.model.attached ? 'attached' : `gone (${st.model.kind})`, switches: Object.fromEntries(Object.entries(st.switches).map(([k, v]) => [k, v.on ? 'on' : `off: ${v.why.join(', ')}`])), waiting: runtime ? runtime.notice() || 'nothing' : 'nothing', bridges: runtime ? runtime.bridgeNames() : [], waitingBy: queue.list().reduce((o, m) => ((o[m.bridge] = (o[m.bridge] || 0) + 1), o), {}), devices: devices.length }) }] };
     }
     event('tool.unknown', { device: dev.id, tool: name });
     return { content: [{ type: 'text', text: `No tool named ${name} on this host.` }], isError: true };
@@ -556,6 +588,18 @@ function createResident(opts, shared) {
         }
         return send(res, 405, { error: 'Not that way.' });
       }
+      // her curiosity threads: the thread she's on and what rests after a loop halt; and the person's say, from home:
+      // "same" or "new" thread on her latest wake-up (the engine learns the boundary), or "go_on" with a resting subject
+      if (p === '/host/sparks') {
+        if (req.method === 'GET') { try { return send(res, 200, engines.sparks()); } catch (e) { return send(res, 503, { error: 'Her curiosity engine isn’t ready here yet.' }); } }
+        if (req.method === 'POST') {
+          if (homeOnly()) return;
+          let b; try { b = JSON.parse(await readBody(req, 4096) || '{}'); } catch { return send(res, 400, { error: 'A JSON object: { action: same | new | go_on, subject? }.' }); }
+          try { const r = engines.sparksSay(b && b.action, b && typeof b.subject === 'string' ? b.subject.slice(0, 200) : ''); event('her.sparks.said', { by: dev.id, action: String(b.action) }); return send(res, 200, { ...r, ...engines.sparks() }); }
+          catch (e) { return send(res, 400, { error: e.message }); }
+        }
+        return send(res, 405, { error: 'Not that way.' });
+      }
       if (p === '/host/her/settings') {
         const cur = () => state.lsAll().values.settings || {};
         const view = () => { const v = cur(); return Object.fromEntries(Object.keys(HER_SETTINGS).map((k) => [k, k in v ? v[k] : HER_SETTINGS[k].dflt])); };
@@ -659,6 +703,7 @@ function createResident(opts, shared) {
       const bm = /^\/bridges\/([a-z0-9_-]+)\/mcp$/.exec(p);
       if (bm) {
         if (req.method === 'DELETE') return send(res, 200, {});
+        bridgePresence(dev.id);
         if (req.method !== 'POST') return send(res, 405, { error: 'POST JSON-RPC here.' });
         let msg; try { msg = JSON.parse(await readBody(req, 50 * 1048576)); } catch { return send(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'not JSON' } }); }
         const one = async (m) => {
@@ -848,6 +893,8 @@ function createResident(opts, shared) {
     ollayaKey: () => models.keyOf('ollaya'), fetch: opts.fetch, log: event, trace,
   });
   const loop = createLoop({
+    // a page that needs JavaScript, read rendered in her host's browser while the keeper has it on (host/host_fetch.cjs)
+    render: (a) => renderPage(a, { browser: hostBrowser, on: () => browserSettings().on }), looksLikeShell,
     // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
     devices: () => visiting.defs().map((def) => ({ def, run: (a, ctx) => visiting.call(def.function.name, a, ctx) })),
     // names, not ranks: {{PERSON_NAME}} and the other labels filled in on the way to her model (host/people.cjs)
@@ -855,7 +902,9 @@ function createResident(opts, shared) {
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
     mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.'
       : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
-    hostTools: toolList().map((t) => ({ def: { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }, run: async (a) => { const r = await callTool(t.name, a, { id: 'her-loop' }, null); return (r.content || []).map((c) => c.text).join('\n'); } })),
+    // (not host_fetch: that's for her Atelier, and her loop has its own web_fetch; not wallet: her loop has it with her
+    // chat's context, added below)
+    hostTools: toolList().filter((t) => t.name !== 'host_fetch' && t.name !== 'wallet').map((t) => ({ def: { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }, run: async (a) => { const r = await callTool(t.name, a, { id: 'her-loop' }, null); return (r.content || []).map((c) => c.text).join('\n'); } })),
     trace, log: event,
     // who she is, from her own files (her SOUL, SYSTEM, AGENTS, skills), as her Atelier reads them
     steer: createSteer({ root, skillsOff: () => { const v = state.lsAll().values.skillsOff; return Array.isArray(v) ? v : []; } }),
@@ -1141,6 +1190,8 @@ function createResident(opts, shared) {
     fetch: opts.fetch, log: event,
   });
   if (embeddings) loop.addTools([{ def: embeddings.def, run: (a) => embeddings.run(a) }]);
+  // her own wallet (host/wallet.cjs): address, balance and history anywhere; sending when she acts for herself
+  loop.addTools([{ def: wallet.def, run: (a, ctx) => wallet.run(a, ctx) }]);
   loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), ollayaKey: () => models.keyOf('ollaya'), chat: (role, req) => models.chat(role, people.fillRequest(req)), fetch: opts.fetch, log: event }));
   // her Vector and Discord tools, at her own permission level in each community; heavy actions wait for her person's
   // go-ahead, and every admin action goes in the host's admin log (host/bridge_tools.cjs)
@@ -1369,7 +1420,7 @@ function createResident(opts, shared) {
     startRuntime(o = {}) {
       // brain 'host': her loop on the host (host/loop.cjs), along her models' chains; "Try the model again" asks them
       const own = o.brain === 'host' ? { model: loopModel, probe: () => models.check() } : {};
-      runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, roleOf: bridgeTools.roleOf, personSaid: bridgeTools.personSaid, ...own, ...o }).start();
+      runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, quietFile: path.join(stateDir, 'quiet-messages.jsonl'), roleOf: bridgeTools.roleOf, personSaid: bridgeTools.personSaid, ...own, ...o }).start();
       community.start(); // vdbridge's two-way bridge, when it was left running
       if (runtime.brain === 'host') {
         rhythms = setInterval(herSchedules, o.schedulesMs || 10000);
@@ -1430,7 +1481,7 @@ function createHomeHost(opts) {
   const front = opts.front && opts.front.key ? opts.front : null;
   const pins = front ? separate.remotePins({ frontPort: front.port, id: opts.id || 'home', key: front.key }) : createPins((k) => first && first.event(k));
   const shared = { pins, say: opts.log || (() => {}), trustNets: Array.isArray(opts.trustNets) ? opts.trustNets.map(String) : [], page: opts.page, many: () => residents.size > 1 };
-  const common = { shell: opts.shell, napGraceMs: opts.napGraceMs, writerMs: opts.writerMs, fetch: opts.fetch };
+  const common = { shell: opts.shell, napGraceMs: opts.napGraceMs, bridgeLeaseMs: opts.bridgeLeaseMs, writerMs: opts.writerMs, fetch: opts.fetch };
   first = createResident({ ...common, root: opts.root, state: opts.state, id: opts.id || 'home', name: opts.name, hostShell: opts.hostShell }, shared);
   residents.set(first.id, first);
   const homes = opts.homes ? path.resolve(opts.homes) : null;

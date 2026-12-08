@@ -1549,7 +1549,7 @@ rep("<b>/context</b> what fills the context ·", "<b>/context</b> what fills the
 rep("http_request: a => `${(a.method || 'GET').toUpperCase()} ${a.url || ''}`,", "http_request: a => `${(a.method || 'GET').toUpperCase()} ${a.url || ''}`, vector: a => `${a.action || ''}${a.to ? ' → ' + a.to : ''}${a.text ? ' “' + String(a.text).slice(0, 40) + '”' : ''}${a.emoji || ''}`, notify_owner: a => (a.urgent ? '⚡ ' : '') + String(a.message || '').slice(0, 60),")
 rep("http_request: () => `${(a.method || 'GET').toUpperCase()} ${short(a.url)}`,", "http_request: () => `${(a.method || 'GET').toUpperCase()} ${short(a.url)}`, vector: () => `Vector: ${a.action || ''}`, notify_owner: () => 'Passing a message on',")
 rep("  renderSkillsSettings(); renderBgSettings(); renderTrajSettings(); window.__trajSync?.();", "  renderSkillsSettings(); renderBgSettings(); renderTrajSettings(); window.__trajSync?.(); window.__vecSync?.();")
-rep("Object.assign(window, { XWAKE,", "Object.assign(window, { saveSettings, VEC, vecConnect, vecStop, vecPoll, vecIncoming, vectorTool, notifyOwnerTool, vecWake, vecScope, vecFilterTools, vecInboxAdd, VEC_INBOX, XWAKE,")
+rep("Object.assign(window, { XWAKE,", "Object.assign(window, { saveSettings, VEC, VEC_TOOL_DEFS, vecConnect, vecStop, vecPoll, vecIncoming, vectorTool, notifyOwnerTool, vecWake, vecScope, vecFilterTools, vecInboxAdd, VEC_INBOX, XWAKE,")
 
 rep("function newSession() { if (cur?.messages?.length) journalSession(cur);", "function newSession() { saveSession.flush?.(); if (cur?.messages?.length) journalSession(cur);")
 rep("async function openSession(id) { if (cur?.messages?.length && cur.id !== id) journalSession(cur);", "async function openSession(id) { if (cur?.id !== id) saveSession.flush?.(); if (cur?.messages?.length && cur.id !== id) journalSession(cur);")
@@ -2532,6 +2532,14 @@ exec(open(os.path.join(D, 'tool_names.py'), encoding='utf-8').read())     # ever
 exec(open(os.path.join(D, 'send_button.py'), encoding='utf-8').read())    # Send / Queue / Abort by what's in the box
 exec(open(os.path.join(D, 'second_ollama.py'), encoding='utf-8').read())  # a second Ollama address, as its own provider
 exec(open(os.path.join(D, 'model_fallbacks.py'), encoding='utf-8').read()) # fallback models on the same provider, before another provider
+exec(open(os.path.join(D, 'conn_redact.py'), encoding='utf-8').read())    # home addresses, URL logins and user folders out of sight
+exec(open(os.path.join(D, 'via_host.py'), encoding='utf-8').read())       # web requests through her host when it's connected
+exec(open(os.path.join(D, 'render_pages.py'), encoding='utf-8').read())   # pages that need JavaScript, read rendered in her host's browser
+exec(open(os.path.join(D, 'toddler_lock.py'), encoding='utf-8').read())   # the toddler tool-lock: her tools sleep until an adult's passcode
+exec(open(os.path.join(D, 'harbor_map.py'), encoding='utf-8').read())     # the Harbor map: how she stands with her home host
+exec(open(os.path.join(D, 'big_vaults.py'), encoding='utf-8').read())     # big vaults open smoothly: a shell run that needs no files gets none
+exec(open(os.path.join(D, 'style_lens.py'), encoding='utf-8').read())     # her reply style and her lenses, in her own chats
+exec(open(os.path.join(D, 'where_from.py'), encoding='utf-8').read())     # in a bridge branch, what her person types in her Atelier says so
 for bad in ['showPreview', 'schedulePreview', 'prevFrame', 'btnPrevBack', 'btnFilePreview', 'btnFileSave', 'inlineAssets']:
     if bad in s: print('WARN leftover', bad, s.count(bad))
 open(os.path.join(DIST, 'pandora-dee.html'), 'w', encoding='utf-8').write(s)

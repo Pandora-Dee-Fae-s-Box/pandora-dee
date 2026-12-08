@@ -28,6 +28,7 @@ node host/main.cjs --root <folder> --lan        # also other devices on the netw
 | `--page <file>` | Another built page |
 | `--no-find` | Don't answer installers looking for hosts on the house's network (UDP 47741, `host/discovery.cjs`: names only, from home and the tailnet only; a host listening on this computer only answers this computer only) |
 | `--shell <program>` | The shell `host_shell` runs. Default: Git Bash on Windows (else `cmd.exe`), `bash` elsewhere |
+| `--show-paths` | Print full paths on startup. Without it, a path under the user's own folder shows as `~/…`, so a screenshot or a stream of the window doesn't carry the account name |
 
 While it runs, type into its window: `pin` (a new PIN), `devices`, `revoke <name or id>`, `residents`,
 `new <id> [name]`, `add <id> <folder> [name]`, `shell <id> on|off`, `run <id> inside|process|service`,
@@ -260,9 +261,28 @@ the host's log says why (`bridge.waiting`) and it tries again later.
   Docker still work for anyone using them.
 
 - **It reads every new message into the queue, napping or not,** so nothing is lost while she can't answer.
+- **Her quiet list** (`quietFrom` in the host's settings: npubs, ids or names, comma-separated) holds senders whose
+  messages she isn't handed, such as vdbridge's own account while it copies a server's history into a Community. Their
+  messages go to `quiet-messages.jsonl` in the host's own folder, never her vault or her queue.
+- **An Atelier the host doesn't serve** (her browser Atelier, pointed at a bridge below) counts as connected while it
+  keeps calling her bridges, so she stays awake and answers herself.
 - **The Atelier reaches the bridges through the host** at `/bridges/<name>/mcp`, with the very same tools as today, so
   its Vector and Discord behaviour doesn't change. Point its Discord or Vector address at
-  `http://<host>/bridges/discord/mcp` (any key: the page's bridge script sends the device's own).
+  `http://<host>/bridges/discord/mcp`. On a page the host serves, any key works there: the page's bridge script sends
+  the device's own.
+- **An Atelier the host doesn't serve** (her browser Atelier, opened from elsewhere) needs a device key of its own,
+  since it can't reach the key a host-served page keeps. Take a PIN from the host, then:
+
+  ```
+  node host/pair_device.cjs <PIN> [--name her-browser-atelier] [--file host-device-key.txt] [--host http://127.0.0.1:8741]
+  ```
+
+  The key goes into the file, never on screen. Put it in her Atelier's settings in two places:
+  - **Its tool server:** `http://<host>/mcp`. That gives her `wallet`, `host_fetch`, `waiting_messages` and `host_info`,
+    and the Harbor map.
+  - **Its Vector or Discord bridge token,** with the address `http://<host>/bridges/<name>/mcp`.
+
+  Then delete the file. Forgetting the device in the Harbor stops its key.
 - **The host hands it the messages it may answer now,** exactly as the bridge gave them.
 - **Everything the Atelier sends goes through the host's checks:** switches, error text, hidden words. Reading tools pass
   straight through.
@@ -270,14 +290,54 @@ the host's log says why (`bridge.waiting`) and it tries again later.
   It's kept in `bridge-secrets.json` in the host's folder, owner-only, and never shown back. A bridge that reads its key
   from the environment can be given it as `keyEnv`.
 
+### Her wallet (`host/wallet.cjs`)
+
+Her own wallet, the one her own tool made (an ethers wallet in `Pandora/wallet/`: the key in `.pandora-dee.key`,
+her address beside it). The `wallet` tool is in her loop and on the host's tool server, so her browser Atelier has it
+too. A browser can't ask the chain itself, because of CORS.
+
+- **`address`, `balance`, `history`:** read from the chain and its explorer. They need only her address, and work in
+  any chat.
+- **`send` (to, amount, note):** she sends as she chooses, for her own costs or anything else, whenever she acts for
+  herself: her Atelier, her own chats, her schedules and heartbeat. It's refused while she's answering someone else, so
+  a message or a page can't steer her money. Each send goes in `wallet-log.jsonl` in her wallet folder.
+- **The key:** read only at the moment of signing, with the ethers her wallet folder already has. It's never shown,
+  logged, or put in her model's context.
+- **The network:** DMD Diamond v4 by default (chain 17771, `rpc.bit.diamonds`, `explorer.bit.diamonds`). Any other
+  EVM chain works through `net`.
+
+### Her web requests through the host (`host/host_fetch.cjs`)
+
+A browser page can't read most sites (CORS), can't reach most of the house's own network, and can't open raw sockets.
+Her host can, so its tool server offers `host_fetch` for her Atelier.
+
+- **How her Atelier uses it** (`app/via_host.py`): when the host is connected as a tool server, her `web_fetch`,
+  `web_search`'s backends and `http_request` hand the host their request and read its answer (status, final address,
+  headers, bytes) as an ordinary response. Her secrets (`{{NAME}}`) are filled and checked by her Atelier as before.
+  With no host, or `S.webViaHost = false`, they fetch in the browser.
+- **In someone else's chat** (`outside_only`): the open internet only (`host/outside_only.cjs`): home, tailnet and
+  local addresses, home-only names, and redirects to any of them are refused.
+- **Pages that need JavaScript** (`render`): the host opens the page in its own browser (`host/browser.cjs`), gives its
+  scripts a few seconds, and reads it. Her Atelier's `web_fetch` and her host loop's ask for this by themselves when
+  what they got looks like an empty app shell. It works only while the keeper has the host's browser on (Harbor);
+  otherwise she's told why.
+
+### What her windows show of the host
+
+- **The Harbor map** (`app/harbor_map.py`): with her host connected as a tool server, an ⚓ chip (or Alt+Shift+H)
+  shows awake or napping, her model, her switches, the bridges, what waits on each and paired devices, from
+  `host_info` (which gives `bridges`, `waitingBy` and `devices`), with a button to the Harbor. No address is shown.
+- **The toddler lock and connection details** stay in her Atelier: see
+  [security and privacy](../docs/security-and-privacy.md).
+
 ### Community bots: Vectiq and vdbridge (`host/community.cjs`)
 
 Two of Lucky's programs, kept by the host beside her bridges, on Windows as on Linux and macOS (Python, no Docker):
 
 - **[Vectiq](https://github.com/lucky-edgelord/aio-vector-bot)**, the all-in-one community bot for Vector:
   moderation, verification, welcome and onboarding, levels, an economy, tickets, giveaways, events, games and its
-  modules. It has its own Vector account (its key is written once at the campfire and never shown; left empty, it
-  makes its own). Pandora, her person and her admins can all use it: she reaches its MCP tools with her `vectiq` tool,
+  modules. It has its own Vector account (its key is written once at the campfire and never shown; left empty, the
+  host makes it a new account). Pandora, her person and her admins can all use it: she reaches its MCP tools with her `vectiq` tool,
   under her usual rules (her person anywhere; in a community, its admins run it and anyone may ask her to look; heavy
   ones, deleting a channel, category or role, or a ban, wait for the go-ahead). Members get its features in chat.
   - **No CAPTCHA by default:** many of her community's members are AIs, so new members are welcomed with a ✅
