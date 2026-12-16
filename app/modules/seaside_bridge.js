@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
 
-  const trim = (u) => String(u || "").trim().replace(/\/+$/, "");
+  const trim = (u) =>> String(u || "").trim().replace(/\/+$/, "");
   const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
   /** Decode a base64 PNG into a Blob. */
@@ -106,10 +106,14 @@
       });
     }
 
-    /** Make pictures via SEASIDE's relay to an a1111 / Draw Things engine. */
+    /** Make pictures via SEASIDE's relay to an a1111 / Draw Things engine.
+     *  If `opts.engine` is given, it is used directly; otherwise the desk is read. */
     async makePictures(ask, opts = {}) {
-      const deskState = await this.desk();
-      const engine = this.imageEngine(deskState, opts.kind || "a1111");
+      let engine = opts.engine;
+      if (!engine) {
+        const deskState = await this.desk();
+        engine = this.imageEngine(deskState, opts.kind || "a1111");
+      }
       if (!engine) throw new Error("No enabled a1111 image engine in SEASIDE. Add one in Settings → Engines.");
 
       const seed = ask.seed ?? Math.floor(Math.random() * 2 ** 31);
@@ -145,10 +149,14 @@
       return j.images.map((b) => b64ToBlob(b));
     }
 
-    /** Start a song generation via SEASIDE's fetch-song endpoint (server-held). */
+    /** Start a song generation via SEASIDE's fetch-song endpoint (server-held).
+     *  If `opts.engine` is given, it is used directly; otherwise the desk is read. */
     async makeSong(ask, opts = {}) {
-      const deskState = await this.desk();
-      const engine = this.songEngine(deskState, opts.kind);
+      let engine = opts.engine;
+      if (!engine) {
+        const deskState = await this.desk();
+        engine = this.songEngine(deskState, opts.kind);
+      }
       if (!engine) throw new Error("No enabled song engine in SEASIDE. Add one in Settings → Engines.");
 
       const seed = ask.seed ?? Math.floor(Math.random() * 2 ** 31);
