@@ -1,6 +1,6 @@
 # Third-party notices
 
-Jade Vault's own code is MIT (see `LICENSE`). It embeds or loads the components below, which keep
+Jade Vault's own code is MIT (see `LICENSE-MIT`); the rest of this repository is under the AETHER-ENGINEERS Multiversal License (`LICENSE`). It embeds or loads the components below, which keep
 their own licenses.
 
 ## Embedded in the app page (`app/base/pi-netrunner-mobile.html`, and so in every build)
