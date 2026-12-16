@@ -44,46 +44,43 @@ assert.equal(lastFetch.url, 'http://seaside.test:8080/api/');
 assert.equal(lastFetch.init.headers.Authorization, 'Bearer tk');
 
 // ---------- desk + makePictures ----------
-reset({
-  body: {
-    media: {
-      engines: {
-        images: [{ id: 'dt', name: 'Draw Things', kind: 'a1111', url: 'http://mac:7860', enabled: true, steps: 20 }],
-        songs: [],
-      },
+const deskState = {
+  media: {
+    engines: {
+      images: [{ id: 'dt', name: 'Draw Things', kind: 'a1111', url: 'http://mac:7860', enabled: true, steps: 20 }],
+      songs: [],
     },
   },
-});
-const desk = await bridge.desk();
-assert.ok(bridge.imageEngine(desk, 'a1111'));
+};
+assert.ok(bridge.imageEngine(deskState, 'a1111'));
+const imageEngine = bridge.imageEngine(deskState, 'a1111');
 
 reset({
   body: { images: [Buffer.from('fake-png').toString('base64')] },
   headers: { 'X-Relay-Status': '200' },
 });
-const pics = await bridge.makePictures({ prompt: 'a black cat', width: 512, height: 512 });
+const pics = await bridge.makePictures({ prompt: 'a black cat', width: 512, height: 512 }, { engine: imageEngine });
 assert.equal(pics.length, 1);
 assert.equal(lastFetch.url, 'http://seaside.test:8080/api/relay');
 const relayBody = JSON.parse(lastFetch.init.body);
 assert.equal(relayBody.url, 'http://mac:7860/sdapi/v1/txt2img');
-assert.equal(relayBody.body.prompt, 'a black cat');
+const relayPayload = JSON.parse(relayBody.body);
+assert.equal(relayPayload.prompt, 'a black cat');
 
 // ---------- makeSong ----------
-reset({
-  body: {
-    media: {
-      engines: {
-        images: [],
-        songs: [{ id: 'mlx', name: 'MLX Music', kind: 'mlx-serve', url: 'http://mac:11235', enabled: true }],
-      },
+const songDesk = {
+  media: {
+    engines: {
+      images: [],
+      songs: [{ id: 'mlx', name: 'MLX Music', kind: 'mlx-serve', url: 'http://mac:11235', enabled: true }],
     },
   },
-});
-const songDesk = await bridge.desk();
+};
 assert.ok(bridge.songEngine(songDesk, 'mlx-serve'));
+const songEngine = bridge.songEngine(songDesk, 'mlx-serve');
 
 reset({ body: { id: 'job-42' } });
-const song = await bridge.makeSong({ title: 'Moon Waltz', style: 'jazz piano', lyrics: '[Verse]\nMoonlight', seconds: 45 });
+const song = await bridge.makeSong({ title: 'Moon Waltz', style: 'jazz piano', lyrics: '[Verse]\nMoonlight', seconds: 45 }, { engine: songEngine });
 assert.equal(song.id, 'job-42');
 assert.equal(lastFetch.url, 'http://seaside.test:8080/api/music/fetch-song');
 const songBody = JSON.parse(lastFetch.init.body);
