@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
 
-  const trim = (u) =>> String(u || "").trim().replace(/\/+$/, "");
+  const trim = (u) => String(u || "").trim().replace(/\/+$/, "");
   const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
   /** Decode a base64 PNG into a Blob. */
